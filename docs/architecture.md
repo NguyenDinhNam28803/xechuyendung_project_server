@@ -30,6 +30,13 @@ có thể gọi trực tiếp khi API được công khai qua HTTPS. CORS không
 bind `127.0.0.1` trở nên truy cập được từ Internet. Với luồng BFF, token phiên
 chỉ nằm trong cookie `HttpOnly` giữa trình duyệt và Next.js.
 
+Theo thông tin triển khai hiện tại của chủ dự án, frontend origin là
+`https://xechuyendung-project.vercel.app`, API origin là
+`https://xechuyendung-project-server.onrender.com`; client cần đặt
+`CONTENT_API_URL=https://xechuyendung-project-server.onrender.com/api/v1`.
+Biến này được đọc phía server Next.js. Không thể xác nhận cấu hình environment
+trên dashboard Vercel/Render chỉ từ repository.
+
 ```mermaid
 flowchart LR
   subgraph Clients["Người dùng"]
@@ -38,7 +45,7 @@ flowchart LR
     A["Quản trị viên"]
   end
 
-  subgraph Next["Next.js 16 — xechuyendung_project (cổng 3000)"]
+  subgraph Next["Next.js 16 — xechuyendung_project (Vercel; local cổng 3002)"]
     PX["proxy.ts<br/>• /admin/* chưa có cookie → /admin/login<br/>• chặn POST/PATCH/DELETE khác origin"]
     PUB["Trang công khai (Server Components)<br/>/, /xe, /tin-tuc, /chinh-sach, /phap-ly, /lien-he"]
     ADM["Trang quản trị (Client Components)<br/>/admin/*"]
@@ -47,7 +54,7 @@ flowchart LR
     SAMPLE[("Dữ liệu mẫu tĩnh<br/>app/data")]
   end
 
-  subgraph Nest["NestJS 12 — xechuyendung_project_server (cổng 4000)"]
+  subgraph Nest["NestJS 12 — xechuyendung_project_server (Render; API port theo môi trường)"]
     G["Guards<br/>AdminAuthGuard + @Roles<br/>RateLimitGuard"]
     M1["Public API<br/>vehicles, articles,<br/>legal-resources, contact"]
     M2["Admin API<br/>CRUD nội dung, contact inbox,<br/>activity, users, account, import"]
@@ -123,16 +130,23 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-  U["Trình duyệt"] -- HTTPS --> RP["Reverse proxy / WAF<br/>TLS, rate limit lớp mạng"]
-  RP --> N1["Next.js instance 1..n"]
-  N1 -- "CONTENT_API_URL (mạng nội bộ)" --> S1["NestJS instance 1..n<br/>TRUST_PROXY = số hop tin cậy"]
-  S1 -- "DATABASE_URL (TLS)" --> PG[("PostgreSQL<br/>backup + restore định kỳ")]
-  GH["GitHub Actions CI<br/>lint · typecheck · test · build<br/>integration PostgreSQL 16"] -. "kiểm tra mỗi push/PR" .-> N1
+  U["Trình duyệt"] -- HTTPS --> VX["Vercel<br/>Next.js + BFF"]
+  VX -- "CONTENT_API_URL<br/>HTTPS server-to-server" --> S1["Render<br/>NestJS API"]
+  U -. "direct browser fetch<br/>CORS allowlist only" .-> S1
+  S1 -- "DATABASE_URL / TLS theo cấu hình" --> PG[("PostgreSQL<br/>provider theo môi trường")]
+  GH["GitHub Actions CI<br/>lint · typecheck · test · build<br/>integration PostgreSQL 16"] -. "kiểm tra mỗi push/PR" .-> S1
+  GH -.-> VX
   GH -.-> S1
 ```
 
-Mọi trạng thái dùng chung (phiên, rate limit, khóa job) nằm trong PostgreSQL,
-nên có thể chạy nhiều instance NestJS mà không cần sticky session hay Redis.
+Các phiên, rate limit và advisory locks được chia sẻ qua PostgreSQL, nên API có
+thể chạy nhiều instance. Cấu hình deploy VPS/Nginx/PM2 trong
+[`client/deploy/DEPLOY.md`](../../client/deploy/DEPLOY.md) là một hướng dẫn
+riêng, không mô tả topology Vercel/Render ở trên. Cần thống nhất tài liệu deploy
+với môi trường thực tế trước khi dùng làm runbook.
+
+Thiết kế schema chi tiết, constraints và retention được tách tại
+[`database-design.md`](database-design.md).
 
 ---
 

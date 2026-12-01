@@ -10,10 +10,20 @@ Client Next.js nằm ở repository
 Sơ đồ hệ thống, người dùng, luồng dữ liệu và quy trình nghiệp vụ:
 [`docs/architecture.md`](./docs/architecture.md).
 
+## Bộ tài liệu dự án
+
+| Tài liệu | Nội dung |
+| --- | --- |
+| [Tổng quan và onboarding](./docs/project-overview-onboarding.md) | Repository, kiến trúc, setup local/Vercel/Render, lệnh thường dùng |
+| [Code review](./docs/code-review.md) | Findings client + server, ưu tiên và giới hạn review |
+| [Luồng nghiệp vụ và dữ liệu](./docs/architecture.md) | Sơ đồ hệ thống, luồng public/admin/contact/maintenance |
+| [Thiết kế database](./docs/database-design.md) | ERD, bảng, constraints, indexes, migrations, retention |
+| [Kịch bản kiểm thử](./docs/test-scenarios.md) | Checklist test chức năng, an toàn dữ liệu, lệnh chạy và test hiện có |
+
 ## Kiến trúc
 
 ```text
-Next.js client (port 3000)
+Next.js client (local dev port 3002; production on Vercel)
   ├─ public content ───────────────> NestJS (port 4000) ──> PostgreSQL
   ├─ contact proxy ────────────────> POST /contact-submissions
   └─ admin proxy + bearer token ───> /auth/*, /admin/*
