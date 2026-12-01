@@ -14,6 +14,11 @@ export function configureHttp(app: INestApplication) {
     disable(setting: string): void;
   };
   express.disable('x-powered-by');
+  app.enableCors({
+    origin: ['https://xechuyendung-project.vercel.app'],
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'X-Request-ID'],
+  });
   app.use(securityHeadersMiddleware);
 
   const logger = new Logger('HttpRequest');

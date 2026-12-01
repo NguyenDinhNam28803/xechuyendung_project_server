@@ -23,10 +23,12 @@ Mục lục:
 
 ### 1.1 Kiến trúc tổng thể
 
-Trình duyệt **không bao giờ gọi trực tiếp** NestJS. Next.js đóng vai trò
-Backend-for-Frontend (BFF): render trang công khai phía server, nhận form liên
-hệ và làm proxy có xác thực cho trang quản trị. Token phiên chỉ nằm trong cookie
-`HttpOnly` giữa trình duyệt và Next.js.
+Next.js đóng vai trò Backend-for-Frontend (BFF): render trang công khai phía
+server, nhận form liên hệ và làm proxy có xác thực cho trang quản trị. API cũng
+cho phép CORS từ origin `https://xechuyendung-project.vercel.app` để trình duyệt
+có thể gọi trực tiếp khi API được công khai qua HTTPS. CORS không làm API đang
+bind `127.0.0.1` trở nên truy cập được từ Internet. Với luồng BFF, token phiên
+chỉ nằm trong cookie `HttpOnly` giữa trình duyệt và Next.js.
 
 ```mermaid
 flowchart LR
@@ -58,6 +60,7 @@ flowchart LR
 
   V --> PUB
   V --> RC
+  V -. "direct browser calls<br/>CORS allowlist" .-> G
   E --> ADM
   A --> ADM
   ADM --> PX --> RA

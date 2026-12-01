@@ -23,8 +23,10 @@ contact-submissions, content-import, activity, maintenance, security, health,
 database
 ```
 
-Client chuyển tiếp request qua Next.js; trình duyệt không gọi API NestJS trực
-tiếp.
+Client thường chuyển tiếp request qua Next.js. API cũng cho phép trình duyệt
+gọi trực tiếp từ origin `https://xechuyendung-project.vercel.app` qua CORS;
+API phải được công khai qua HTTPS thì trình duyệt mới kết nối được. CORS không
+mở cổng mạng và không thay thế xác thực Bearer cho endpoint quản trị.
 
 ### Xác thực và phân quyền
 

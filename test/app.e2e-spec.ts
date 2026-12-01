@@ -29,6 +29,39 @@ describe('AppController (e2e)', () => {
       .expect({ status: 'ok' });
   });
 
+  it('allows browser CORS only from the configured Vercel origin', async () => {
+    const server = app.getHttpServer();
+    const allowedOrigin = 'https://xechuyendung-project.vercel.app';
+
+    const allowed = await request(server)
+      .get('/health/live')
+      .set('Origin', allowedOrigin)
+      .expect(200);
+    expect(allowed.headers['access-control-allow-origin']).toBe(allowedOrigin);
+
+    const unlisted = await request(server)
+      .get('/health/live')
+      .set('Origin', 'https://untrusted.example')
+      .expect(200);
+    expect(unlisted.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('allows authenticated API headers on CORS preflight', async () => {
+    const response = await request(app.getHttpServer())
+      .options('/api/v1/auth/me')
+      .set('Origin', 'https://xechuyendung-project.vercel.app')
+      .set('Access-Control-Request-Method', 'GET')
+      .set('Access-Control-Request-Headers', 'authorization,content-type')
+      .expect(204);
+
+    expect(response.headers['access-control-allow-origin']).toBe(
+      'https://xechuyendung-project.vercel.app',
+    );
+    expect(
+      response.headers['access-control-allow-headers'].toLowerCase(),
+    ).toContain('authorization');
+  });
+
   it('/api/v1/admin/vehicles (GET) requires admin authentication', () => {
     return request(app.getHttpServer())
       .get('/api/v1/admin/vehicles')
