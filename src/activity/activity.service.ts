@@ -16,7 +16,7 @@ export const activityActionValues = [
 ] as const;
 export type ActivityAction = (typeof activityActionValues)[number];
 
-/** Phải khớp CHECK activity_logs_entity_type_check (migration 007). */
+/** Phải khớp CHECK activity_logs_entity_type_check (migration 010). */
 export const activityEntityValues = [
   'vehicle',
   'vehicle_category',
@@ -26,6 +26,7 @@ export const activityEntityValues = [
   'legal_guide',
   'contact_submission',
   'admin_user',
+  'media_asset',
   'system',
 ] as const;
 export type ActivityEntity = (typeof activityEntityValues)[number];

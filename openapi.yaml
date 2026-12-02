@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Xe Chuyên Dụng API
-  version: 1.4.0
+  version: 1.5.0
   description: Public content, admin CMS, activity history, and contact intake API.
 servers:
   - url: http://localhost:4000
@@ -654,6 +654,39 @@ paths:
         "200": { description: Deleted. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/admin/media:
+    post:
+      tags: [Admin content]
+      security: [{ AdminBearer: [] }]
+      summary: Upload one image for vehicle galleries
+      description: >
+        Accepts JPEG, PNG or WebP up to 4 MB in the `file` field. The image is
+        decoded (content type and extension are not trusted), rotated per
+        EXIF, shrunk to at most 2000 px on the long edge and re-encoded as
+        WebP, which strips all metadata such as GPS. Stored under a random
+        name in Supabase Storage (or the API's /media directory in local
+        development). Returns 503 when no storage is configured.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: Stored image; put `url` into a vehicle's `images`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaAsset" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
   /api/v1/admin/import-defaults:
     post:
       tags: [Admin content]
@@ -1707,6 +1740,16 @@ components:
         lastSeenAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
         current: { type: boolean }
+    MediaAsset:
+      type: object
+      required: [id, url, contentType, byteSize, width, height]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string, format: uri }
+        contentType: { type: string, const: image/webp }
+        byteSize: { type: integer }
+        width: { type: integer }
+        height: { type: integer }
     VehicleCategory:
       type: object
       required: [id, name, slug, description, sortOrder, vehicleCount, createdAt, updatedAt]

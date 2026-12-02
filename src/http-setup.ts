@@ -2,7 +2,12 @@ import { Logger } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
+import { static as serveStatic } from 'express';
 import { securityHeadersMiddleware } from './common/security-headers.js';
+import {
+  createMediaStorage,
+  LocalMediaStorage,
+} from './media/media-storage.js';
 
 /**
  * Middleware HTTP dùng chung cho main.ts và test e2e: header bảo mật,
@@ -20,6 +25,26 @@ export function configureHttp(app: INestApplication) {
     allowedHeaders: ['Authorization', 'Content-Type', 'X-Request-ID'],
   });
   app.use(securityHeadersMiddleware);
+
+  // Chỉ khi lưu ảnh cục bộ (phát triển, CI): API tự phục vụ file tại /media.
+  // Ảnh là nội dung công khai nên cho phép trang khác origin nhúng (CORP).
+  const media = createMediaStorage();
+  if (media instanceof LocalMediaStorage) {
+    app.use(
+      '/media',
+      (_request: Request, response: Response, next: NextFunction) => {
+        response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        next();
+      },
+      serveStatic(media.directory, {
+        dotfiles: 'deny',
+        fallthrough: false,
+        immutable: true,
+        index: false,
+        maxAge: '365d',
+      }),
+    );
+  }
 
   const logger = new Logger('HttpRequest');
   app.use((request: Request, response: Response, next: NextFunction) => {
