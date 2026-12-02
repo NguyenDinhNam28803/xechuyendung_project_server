@@ -132,6 +132,13 @@ describe('AppController (e2e)', () => {
       .expect(401);
   });
 
+  it('rejects image uploads without a session before reading the file', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/admin/media')
+      .attach('file', Buffer.from('not an image'), 'x.png')
+      .expect(401);
+  });
+
   it('returns errors in a stable shape with the request id', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/admin/stats/overview')

@@ -192,6 +192,7 @@ mảng như cũ; có `page` hoặc `limit` thì trả `{ items, pagination }` (m
 | `DELETE`          | `/api/v1/admin/account/sessions/:id`           | mọi     | Đăng xuất một thiết bị khác     |
 | `GET`             | `/api/v1/admin/users/:id/sessions`             | admin   | Thiết bị đang đăng nhập của tài khoản |
 | `POST`            | `/api/v1/admin/users/:id/sessions/revoke`      | admin   | Đăng xuất tài khoản khỏi mọi thiết bị |
+| `POST`            | `/api/v1/admin/media` (multipart `file`)       | mọi     | Tải một ảnh lên (JPEG/PNG/WebP ≤ 4 MB), trả URL WebP đã xử lý |
 
 Danh sách admin hỗ trợ `page` (từ 1), `limit` (mặc định 25, tối đa 100) và `q`
 (tối đa 100 ký tự). Danh sách xe, bài viết và tài liệu pháp lý nhận thêm
@@ -224,6 +225,7 @@ header `X-Request-ID`). API gửi header bảo mật (CSP `default-src 'none'`,
 | `POST /api/v1/auth/login`            | 20 request/IP/15 phút (chống spam lưu lượng) |
 | Đăng nhập **sai**                    | 5 lần/(IP, tài khoản)/15 phút và 50 lần/tài khoản/giờ (mọi IP) |
 | `POST /api/v1/contact-submissions`   | 10 request/IP/giờ                          |
+| `POST /api/v1/admin/media`           | 120 ảnh/IP/giờ                             |
 
 Giới hạn đăng nhập chỉ đếm **lần sai** (`src/auth/login-throttle.ts`). Kẻ tấn
 công thử sai từ IP của họ chỉ khóa chính cặp (IP, tài khoản) đó; chủ tài khoản
@@ -238,6 +240,33 @@ Khi chưa cấu hình hoặc PostgreSQL tạm lỗi, server dùng bộ đếm tr
 từng process (ưu tiên tính sẵn sàng). Đánh đổi so với Redis: thêm một lệnh
 ghi PostgreSQL cho mỗi request được giới hạn, nhưng không cần thêm hạ tầng.
 Vẫn nên đặt WAF/rate limit ở reverse proxy để chặn tấn công lưu lượng lớn.
+
+### Ảnh xe
+
+`POST /api/v1/admin/media` giải mã thật file (không tin đuôi file hay
+Content-Type), chỉ nhận JPEG/PNG/WebP ≤ 4 MB, xoay theo EXIF, thu nhỏ về tối đa
+2000 px và mã hóa lại sang WebP. Mã hóa lại xóa toàn bộ metadata (kể cả vị trí
+GPS trong ảnh chụp bằng điện thoại) và giảm dung lượng khoảng 2/3. File lưu với
+tên UUID nên cache được vĩnh viễn. Giới hạn 4 MB thấp hơn mức 4,5 MB của
+serverless function trên Vercel, nơi BFF chuyển tiếp request.
+
+Nơi lưu chọn bằng `MEDIA_STORAGE` (xem `.env.example`):
+
+- `supabase`: tạo bucket **công khai** (mặc định `vehicle-images`) trong
+  Supabase Storage; server ghi bằng `SUPABASE_SERVICE_ROLE_KEY`. Key này có
+  toàn quyền project: chỉ đặt ở server, không bao giờ đưa cho client.
+- `local`: lưu vào `MEDIA_LOCAL_DIR`, API phục vụ tại `/media` (phát triển, CI).
+
+Chuyển ảnh cũ (đường dẫn build `/_next/static/media/...` do import nội dung
+mẫu) sang kho lưu ảnh, sau `npm run build`:
+
+```bash
+npm run media:migrate-images -- --assets ../xechuyendung_project/app/assets          # xem kế hoạch
+npm run media:migrate-images -- --assets ../xechuyendung_project/app/assets --apply  # thực hiện
+```
+
+Script chạy lại an toàn, ảnh dùng chung cho nhiều xe chỉ tải một lần, ảnh không
+tìm thấy file gốc được giữ nguyên đường dẫn cũ và liệt kê ở cuối.
 
 ### Tìm kiếm
 
@@ -294,6 +323,7 @@ file trong một transaction và được bảo vệ bằng advisory lock.
 | `007_dashboard_stats_sessions_categories.sql` | Index thống kê, `first_handled_at`, `contact_daily_stats`, bảng `vehicle_categories` |
 | `008_two_factor_auth.sql`                  | Cột TOTP trên `admin_users`, `admin_recovery_codes`, `admin_login_challenges` |
 | `009_vehicle_category_fk.sql`              | `vehicles.category_id` (khóa ngoại), `vehicle_categories.slug`, trigger đồng bộ tên danh mục |
+| `010_media_assets.sql`                     | Bảng `media_assets` cho ảnh tải lên                   |
 
 Nâng cấp từ phiên bản cũ: chạy `npm run db:migrate`, đảm bảo
 `ADMIN_USERNAME`/`ADMIN_PASSWORD` (mật khẩu ≥ 12 ký tự) có trong môi trường
@@ -352,7 +382,8 @@ npm run start:prod
 ## Giới hạn còn lại
 
 - Chống bot ở form chỉ có honeypot và rate limit; cân nhắc CAPTCHA nếu bị spam.
-- Chưa có API upload ảnh (cần chọn nơi lưu: Supabase Storage hoặc đĩa VPS).
+- Ảnh tải lên nhưng không còn xe nào dùng (bị gỡ khỏi xe hoặc xe bị xóa) chưa
+  được dọn tự động; bảng `media_assets` đã có đủ dữ liệu để thêm job dọn sau.
 - Thông tin website (hotline, địa chỉ…) vẫn nằm trong mã client, chưa quản lý
   trong trang quản trị.
 - Xóa thủ công một yêu cầu liên hệ cũng làm nó biến khỏi số liệu thống kê
