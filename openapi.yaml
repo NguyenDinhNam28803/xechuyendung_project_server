@@ -1561,6 +1561,7 @@ components:
         - legal_guide
         - contact_submission
         - admin_user
+        - media_asset
         - system
     ContactStatusCounts:
       type: object
