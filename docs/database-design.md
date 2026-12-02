@@ -226,6 +226,8 @@ Entity ID không FK do log dùng chung cho nhiều loại entity. Không đưa t
 | `007_dashboard_stats_sessions_categories.sql` | Stats, `first_handled_at`, `contact_daily_stats`, `vehicle_categories` |
 | `008_two_factor_auth.sql` | TOTP fields, recovery codes và login challenges |
 | `009_vehicle_category_fk.sql` | `vehicles.category_id` FK, `vehicle_categories.slug`, trigger đồng bộ tên |
+| `010_media_assets.sql` | Ảnh tải lên (`media_assets`) |
+| `011_seo_fields_slug_redirects.sql` | Trường SEO, `slug_redirects` (trigger ghi slug cũ khi đổi slug) |
 
 Chạy migration bằng `npm run db:migrate` từ thư mục server sau khi xác nhận
 `DATABASE_URL` trỏ đúng database. Nếu `schema_migrations` ghi migration đã

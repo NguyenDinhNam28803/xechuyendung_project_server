@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Xe Chuyên Dụng API
-  version: 1.5.0
+  version: 1.6.0
   description: Public content, admin CMS, activity history, and contact intake API.
 servers:
   - url: http://localhost:4000
@@ -1012,6 +1012,28 @@ paths:
               schema: { $ref: "#/components/schemas/ActivityStats" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/v1/redirects/{type}/{slug}:
+    get:
+      tags: [Public content]
+      summary: Resolve an old slug to the current one
+      description: >
+        Old slugs are recorded automatically when a vehicle or article slug
+        changes (chains resolve to the latest slug). Answers 404 when there is
+        no redirect or the target is not published.
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: string, enum: [vehicle, article] } }
+        - { name: slug, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9-]{1,120}$" } }
+      responses:
+        "200":
+          description: Current slug of the published target.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [slug]
+                properties:
+                  slug: { type: string }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/vehicle-categories:
     get:
       tags: [Public content]
@@ -1229,13 +1251,21 @@ components:
     PublicVehicle:
       allOf:
         - $ref: "#/components/schemas/VehicleFields"
-      required: [slug, name, make, category, categoryId, description, artwork, images, badge, useCase, highlights, knownDetails, sourceUrl]
-      description: Published vehicle without id or isPublished.
+        - type: object
+          required: [updatedAt]
+          properties:
+            updatedAt: { type: string, format: date-time }
+      required: [slug, name, make, category, categoryId, description, artwork, images, badge, useCase, highlights, knownDetails, sourceUrl, seoTitle, seoDescription]
+      description: Published vehicle without id or isPublished; updatedAt feeds sitemap lastModified.
     PublicArticle:
       allOf:
         - $ref: "#/components/schemas/ArticleFields"
-      required: [slug, category, title, summary, sections]
-      description: Published article without id or isPublished.
+        - type: object
+          required: [updatedAt]
+          properties:
+            updatedAt: { type: string, format: date-time }
+      required: [slug, category, title, summary, sections, seoTitle, seoDescription]
+      description: Published article without id or isPublished; updatedAt feeds sitemap lastModified.
     PublicLegalResource:
       type: object
       required: [slug, resourceType, title, summary, content, sourceUrl, updatedAt]
@@ -1308,6 +1338,14 @@ components:
               value: { type: string }
         sourceUrl: { type: [string, "null"], format: uri }
         isPublished: { type: boolean }
+        seoTitle:
+          type: [string, "null"]
+          maxLength: 70
+          description: Title shown by search engines; null uses the name/title.
+        seoDescription:
+          type: [string, "null"]
+          maxLength: 160
+          description: Description shown by search engines; null uses the description/summary.
     VehicleInput:
       allOf:
         - $ref: "#/components/schemas/VehicleFields"
@@ -1355,6 +1393,14 @@ components:
             properties:
               heading: { type: string }
               paragraphs: { type: array, items: { type: string } }
+        seoTitle:
+          type: [string, "null"]
+          maxLength: 70
+          description: Title shown by search engines; null uses the title.
+        seoDescription:
+          type: [string, "null"]
+          maxLength: 160
+          description: Description shown by search engines; null uses the summary.
         isPublished: { type: boolean }
     ArticleInput:
       allOf:

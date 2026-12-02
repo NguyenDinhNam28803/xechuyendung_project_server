@@ -29,6 +29,8 @@ type VehicleRow = QueryResultRow & {
   knownDetails: { label: string; value: string }[];
   sourceUrl: string | null;
   isPublished: boolean;
+  seoTitle: string | null;
+  seoDescription: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -48,6 +50,8 @@ const columns: Record<keyof VehicleInput, string> = {
   knownDetails: 'known_details',
   sourceUrl: 'source_url',
   isPublished: 'is_published',
+  seoTitle: 'seo_title',
+  seoDescription: 'seo_description',
 };
 
 const jsonFields = ['images', 'highlights', 'knownDetails'] as const;
@@ -56,6 +60,7 @@ const selectedColumns = `
   id, slug, name, make, category, category_id AS "categoryId", description,
   artwork, images, badge, use_case AS "useCase", highlights, known_details AS "knownDetails",
   source_url AS "sourceUrl", is_published AS "isPublished",
+  seo_title AS "seoTitle", seo_description AS "seoDescription",
   created_at AS "createdAt", updated_at AS "updatedAt"
 `;
 
@@ -137,8 +142,8 @@ export class VehiclesService {
           `INSERT INTO vehicles (
             slug, name, make, category, description, artwork, images, badge,
             use_case, highlights, known_details, source_url, is_published,
-            category_id
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14)
+            category_id, seo_title, seo_description
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14, $15, $16)
           RETURNING ${selectedColumns}`,
           valuesForInsert(input),
         );
@@ -224,8 +229,8 @@ export async function insertVehicleIfMissing(
     `INSERT INTO vehicles (
       slug, name, make, category, description, artwork, images, badge,
       use_case, highlights, known_details, source_url, is_published,
-      category_id
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14)
+      category_id, seo_title, seo_description
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14, $15, $16)
     ON CONFLICT (slug) DO NOTHING`,
     valuesForInsert(input),
   );
@@ -248,14 +253,16 @@ function valuesForInsert(input: VehicleInput) {
     input.sourceUrl,
     input.isPublished,
     input.categoryId ?? null,
+    input.seoTitle ?? null,
+    input.seoDescription ?? null,
   ];
 }
 
+/** Bỏ id và trạng thái nháp; giữ updatedAt cho sitemap (lastModified). */
 function toPublicVehicle(row: VehicleRow) {
-  const { id, isPublished, createdAt, updatedAt, ...vehicle } = row;
+  const { id, isPublished, createdAt, ...vehicle } = row;
   void id;
   void isPublished;
   void createdAt;
-  void updatedAt;
   return vehicle;
 }

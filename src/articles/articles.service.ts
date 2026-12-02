@@ -21,6 +21,8 @@ type ArticleRow = QueryResultRow & {
   summary: string;
   sections: { heading: string; paragraphs: string[] }[];
   isPublished: boolean;
+  seoTitle: string | null;
+  seoDescription: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -32,6 +34,8 @@ const columns: Record<keyof ArticleInput, string> = {
   summary: 'summary',
   sections: 'sections',
   isPublished: 'is_published',
+  seoTitle: 'seo_title',
+  seoDescription: 'seo_description',
 };
 
 const jsonFields = ['sections'] as const;
@@ -39,6 +43,7 @@ const jsonFields = ['sections'] as const;
 const selectedColumns = `
   id, slug, category, title, summary, sections,
   is_published AS "isPublished",
+  seo_title AS "seoTitle", seo_description AS "seoDescription",
   created_at AS "createdAt", updated_at AS "updatedAt"
 `;
 
@@ -115,8 +120,9 @@ export class ArticlesService {
       return await this.database.withTransaction(async (client) => {
         const result = await client.query<ArticleRow>(
           `INSERT INTO articles (
-            slug, category, title, summary, sections, is_published
-          ) VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+            slug, category, title, summary, sections, is_published,
+            seo_title, seo_description
+          ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8)
           RETURNING ${selectedColumns}`,
           valuesForInsert(input),
         );
@@ -200,8 +206,9 @@ export async function insertArticleIfMissing(
 ) {
   return client.query(
     `INSERT INTO articles (
-      slug, category, title, summary, sections, is_published
-    ) VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+      slug, category, title, summary, sections, is_published,
+      seo_title, seo_description
+    ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8)
     ON CONFLICT (slug) DO NOTHING`,
     valuesForInsert(input),
   );
@@ -215,14 +222,16 @@ function valuesForInsert(input: ArticleInput) {
     input.summary,
     JSON.stringify(input.sections),
     input.isPublished,
+    input.seoTitle ?? null,
+    input.seoDescription ?? null,
   ];
 }
 
+/** Bỏ id và trạng thái nháp; giữ updatedAt cho sitemap (lastModified). */
 function toPublicArticle(row: ArticleRow) {
-  const { id, isPublished, createdAt, updatedAt, ...article } = row;
+  const { id, isPublished, createdAt, ...article } = row;
   void id;
   void isPublished;
   void createdAt;
-  void updatedAt;
   return article;
 }

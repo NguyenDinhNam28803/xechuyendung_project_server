@@ -12,6 +12,7 @@ import { HealthModule } from './health/health.module.js';
 import { LegalResourcesModule } from './legal-resources/legal-resources.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { MediaModule } from './media/media.module.js';
+import { RedirectsModule } from './redirects/redirects.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { StatsModule } from './stats/stats.module.js';
 import { VehicleCategoriesModule } from './vehicle-categories/vehicle-categories.module.js';
@@ -35,6 +36,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     MaintenanceModule,
     StatsModule,
     MediaModule,
+    RedirectsModule,
   ],
 })
 export class AppModule {}
