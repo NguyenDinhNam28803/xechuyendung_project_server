@@ -21,6 +21,10 @@ export type VehicleInput = {
   knownDetails: { label: string; value: string }[];
   sourceUrl: string | null;
   isPublished: boolean;
+  /** Tiêu đề hiện trên Google (≤ 70 ký tự); null = dùng tên/tiêu đề. */
+  seoTitle?: string | null;
+  /** Mô tả hiện trên Google (≤ 160 ký tự); null = dùng mô tả/tóm tắt. */
+  seoDescription?: string | null;
 };
 
 export type ArticleInput = {
@@ -30,6 +34,10 @@ export type ArticleInput = {
   summary: string;
   sections: { heading: string; paragraphs: string[] }[];
   isPublished: boolean;
+  /** Tiêu đề hiện trên Google (≤ 70 ký tự); null = dùng tên/tiêu đề. */
+  seoTitle?: string | null;
+  /** Mô tả hiện trên Google (≤ 160 ký tự); null = dùng mô tả/tóm tắt. */
+  seoDescription?: string | null;
 };
 
 export type LegalResourceType = 'policy' | 'regulation' | 'legal_guide';
@@ -59,6 +67,8 @@ const vehicleFields = new Set([
   'knownDetails',
   'sourceUrl',
   'isPublished',
+  'seoTitle',
+  'seoDescription',
 ]);
 const articleFields = new Set([
   'slug',
@@ -67,6 +77,8 @@ const articleFields = new Set([
   'summary',
   'sections',
   'isPublished',
+  'seoTitle',
+  'seoDescription',
 ]);
 const legalResourceFields = new Set([
   'slug',
@@ -155,6 +167,7 @@ export function parseVehicleInput(
     result.sourceUrl = null;
   }
   assignBoolean(record, result, 'isPublished', partial);
+  assignSeoFields(record, result, partial);
 
   return result;
 }
@@ -181,7 +194,39 @@ export function parseArticleInput(
     requireField('sections', partial);
   }
   assignBoolean(record, result, 'isPublished', partial);
+  assignSeoFields(record, result, partial);
   return result;
+}
+
+/** Giới hạn theo độ dài Google hiển thị trên trang kết quả. */
+export const seoLimits = { title: 70, description: 160 } as const;
+
+/**
+ * Trường SEO tùy chọn: chuỗi rỗng hoặc null = không đặt (trang dùng tên/mô tả
+ * mặc định). Tạo mới mà không gửi = null; cập nhật mà không gửi = giữ nguyên.
+ */
+function assignSeoFields(
+  source: Record<string, unknown>,
+  target: { seoTitle?: string | null; seoDescription?: string | null },
+  partial: boolean,
+) {
+  for (const [key, maximum] of [
+    ['seoTitle', seoLimits.title],
+    ['seoDescription', seoLimits.description],
+  ] as const) {
+    if (!(key in source)) {
+      if (!partial) target[key] = null;
+      continue;
+    }
+    const value = source[key];
+    if (value === null || value === '') {
+      target[key] = null;
+    } else if (typeof value === 'string' && value.trim().length <= maximum) {
+      target[key] = value.trim() || null;
+    } else {
+      invalid(key);
+    }
+  }
 }
 
 export function parseLegalResourceInput(value: unknown): LegalResourceInput;

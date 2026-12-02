@@ -156,6 +156,7 @@ terminal khác với `CONTENT_API_URL=http://localhost:4000/api/v1`.
 | `POST` | `/api/v1/contact-submissions`      | Lưu yêu cầu liên hệ hợp lệ                   |
 | `POST` | `/api/v1/auth/login`               | Đăng nhập quản trị                           |
 | `GET`  | `/api/v1/vehicle-categories`       | Danh mục xe theo thứ tự hiển thị             |
+| `GET`  | `/api/v1/redirects/{vehicle\|article}/:slug` | Slug cũ → `{ slug }` hiện tại (404 nếu không có hoặc là bản nháp) |
 
 Danh sách công khai giữ tương thích ngược: không truyền `page`/`limit` thì trả
 mảng như cũ; có `page` hoặc `limit` thì trả `{ items, pagination }` (mặc định
@@ -324,6 +325,7 @@ file trong một transaction và được bảo vệ bằng advisory lock.
 | `008_two_factor_auth.sql`                  | Cột TOTP trên `admin_users`, `admin_recovery_codes`, `admin_login_challenges` |
 | `009_vehicle_category_fk.sql`              | `vehicles.category_id` (khóa ngoại), `vehicle_categories.slug`, trigger đồng bộ tên danh mục |
 | `010_media_assets.sql`                     | Bảng `media_assets` cho ảnh tải lên                   |
+| `011_seo_fields_slug_redirects.sql`        | `seo_title`/`seo_description` cho xe và bài viết, bảng `slug_redirects` + trigger ghi slug cũ |
 
 Nâng cấp từ phiên bản cũ: chạy `npm run db:migrate`, đảm bảo
 `ADMIN_USERNAME`/`ADMIN_PASSWORD` (mật khẩu ≥ 12 ký tự) có trong môi trường

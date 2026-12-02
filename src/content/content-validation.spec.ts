@@ -30,6 +30,30 @@ const validArticle = {
 };
 
 describe('content input validation', () => {
+  it('stores SEO fields trimmed, empty as null, and rejects texts too long for Google', () => {
+    expect(parseVehicleInput(validVehicle)).toMatchObject({
+      seoTitle: null,
+      seoDescription: null,
+    });
+    expect(
+      parseArticleInput({
+        ...validArticle,
+        seoTitle: '  Chọn xe tải  ',
+        seoDescription: '',
+      }),
+    ).toMatchObject({ seoTitle: 'Chọn xe tải', seoDescription: null });
+    // Cập nhật không gửi trường SEO thì giữ nguyên giá trị đang có.
+    expect(parseVehicleInput({ name: 'Mới' }, true)).not.toHaveProperty(
+      'seoTitle',
+    );
+    expect(() =>
+      parseVehicleInput({ ...validVehicle, seoTitle: 'x'.repeat(71) }),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      parseArticleInput({ ...validArticle, seoDescription: 'x'.repeat(161) }),
+    ).toThrow(BadRequestException);
+  });
+
   it('accepts a category id in place of the category name', () => {
     const { category, ...withoutName } = validVehicle;
     void category;
