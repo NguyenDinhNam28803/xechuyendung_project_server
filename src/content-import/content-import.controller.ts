@@ -15,6 +15,7 @@ import {
   parseVehicleInput,
 } from '../content/content-validation.js';
 import { DatabaseService } from '../database/database.service.js';
+import { ensureVehicleCategories } from '../vehicle-categories/vehicle-categories.service.js';
 import { insertVehicleIfMissing } from '../vehicles/vehicles.service.js';
 
 const maximumImportItems = 200;
@@ -51,6 +52,12 @@ export class ContentImportController {
     return this.database.withTransaction(async (client) => {
       let vehiclesImported = 0;
       let articlesImported = 0;
+      await ensureVehicleCategories(
+        client,
+        vehicleInputs
+          .filter((vehicle) => !vehicle.categoryId)
+          .map((vehicle) => vehicle.category),
+      );
       for (const vehicle of vehicleInputs) {
         const result = await insertVehicleIfMissing(client, vehicle);
         vehiclesImported += result.rowCount ?? 0;

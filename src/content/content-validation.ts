@@ -1,10 +1,17 @@
 import { BadRequestException } from '@nestjs/common';
+import { isUuid } from '../common/validation.js';
 
 export type VehicleInput = {
   slug: string;
   name: string;
   make: string;
+  /**
+   * Tên danh mục. Có thể bỏ trống khi gửi `categoryId`; database tự điền tên
+   * theo id (migration 009).
+   */
   category: string;
+  /** Id danh mục (ưu tiên hơn `category` khi gửi cả hai). */
+  categoryId?: string;
   description: string;
   artwork: 'cargo' | 'fire' | 'rescue';
   images: string[];
@@ -42,6 +49,7 @@ const vehicleFields = new Set([
   'name',
   'make',
   'category',
+  'categoryId',
   'description',
   'artwork',
   'images',
@@ -85,7 +93,18 @@ export function parseVehicleInput(
   assignString(record, result, 'slug', 120, partial);
   assignString(record, result, 'name', 200, partial);
   assignString(record, result, 'make', 120, partial);
-  assignString(record, result, 'category', 100, partial);
+  // Cần ít nhất một trong hai: tên danh mục hoặc id danh mục.
+  if ('categoryId' in record) {
+    if (!isUuid(record.categoryId)) invalid('categoryId');
+    result.categoryId = record.categoryId;
+  }
+  assignString(
+    record,
+    result,
+    'category',
+    100,
+    partial || 'categoryId' in record,
+  );
   assignString(record, result, 'description', 5000, partial);
   assignString(record, result, 'badge', 120, partial);
   assignString(record, result, 'useCase', 1000, partial);

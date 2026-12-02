@@ -30,6 +30,21 @@ const validArticle = {
 };
 
 describe('content input validation', () => {
+  it('accepts a category id in place of the category name', () => {
+    const { category, ...withoutName } = validVehicle;
+    void category;
+    const id = '40f050b4-73d1-47f4-b832-c14246d039d4';
+    expect(parseVehicleInput({ ...withoutName, categoryId: id })).toMatchObject(
+      {
+        categoryId: id,
+      },
+    );
+    expect(() => parseVehicleInput(withoutName)).toThrow(BadRequestException);
+    expect(() =>
+      parseVehicleInput({ ...validVehicle, categoryId: 'xe-tai' }),
+    ).toThrow(BadRequestException);
+  });
+
   it('defaults the optional vehicle source URL to null', () => {
     expect(parseVehicleInput(validVehicle).sourceUrl).toBeNull();
   });

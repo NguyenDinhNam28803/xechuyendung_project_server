@@ -5,7 +5,7 @@ import {
   type BulkRequest,
   runBulkContentAction,
 } from '../common/bulk-content.js';
-import { rethrowUniqueViolation } from '../common/database-errors.js';
+import { rethrowWriteError } from '../common/database-errors.js';
 import { queryPage } from '../common/paged-query.js';
 import type { PageResult, PaginationQuery } from '../common/pagination.js';
 import { searchExpressions } from '../common/search.js';
@@ -19,6 +19,7 @@ type VehicleRow = QueryResultRow & {
   name: string;
   make: string;
   category: string;
+  categoryId: string;
   description: string;
   artwork: VehicleInput['artwork'];
   images: string[];
@@ -37,6 +38,7 @@ const columns: Record<keyof VehicleInput, string> = {
   name: 'name',
   make: 'make',
   category: 'category',
+  categoryId: 'category_id',
   description: 'description',
   artwork: 'artwork',
   images: 'images',
@@ -51,8 +53,8 @@ const columns: Record<keyof VehicleInput, string> = {
 const jsonFields = ['images', 'highlights', 'knownDetails'] as const;
 
 const selectedColumns = `
-  id, slug, name, make, category, description, artwork, images, badge,
-  use_case AS "useCase", highlights, known_details AS "knownDetails",
+  id, slug, name, make, category, category_id AS "categoryId", description,
+  artwork, images, badge, use_case AS "useCase", highlights, known_details AS "knownDetails",
   source_url AS "sourceUrl", is_published AS "isPublished",
   created_at AS "createdAt", updated_at AS "updatedAt"
 `;
@@ -68,7 +70,10 @@ export const vehicleSortColumns = {
 };
 export const vehicleDefaultOrder = 'created_at DESC, id';
 
-const conflictMessage = 'Slug xe đã tồn tại.';
+const writeErrors = {
+  unique: 'Slug xe đã tồn tại.',
+  foreignKey: 'Danh mục xe không tồn tại.',
+};
 
 @Injectable()
 export class VehiclesService {
@@ -131,8 +136,9 @@ export class VehiclesService {
         const result = await client.query<VehicleRow>(
           `INSERT INTO vehicles (
             slug, name, make, category, description, artwork, images, badge,
-            use_case, highlights, known_details, source_url, is_published
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::jsonb, $11::jsonb, $12, $13)
+            use_case, highlights, known_details, source_url, is_published,
+            category_id
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14)
           RETURNING ${selectedColumns}`,
           valuesForInsert(input),
         );
@@ -147,7 +153,7 @@ export class VehiclesService {
         return vehicle;
       });
     } catch (error) {
-      rethrowUniqueViolation(error, conflictMessage);
+      rethrowWriteError(error, writeErrors);
     }
   }
 
@@ -177,7 +183,7 @@ export class VehiclesService {
         return vehicle;
       });
     } catch (error) {
-      rethrowUniqueViolation(error, conflictMessage);
+      rethrowWriteError(error, writeErrors);
     }
   }
 
@@ -217,8 +223,9 @@ export async function insertVehicleIfMissing(
   return client.query(
     `INSERT INTO vehicles (
       slug, name, make, category, description, artwork, images, badge,
-      use_case, highlights, known_details, source_url, is_published
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::jsonb, $11::jsonb, $12, $13)
+      use_case, highlights, known_details, source_url, is_published,
+      category_id
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14)
     ON CONFLICT (slug) DO NOTHING`,
     valuesForInsert(input),
   );
@@ -229,7 +236,8 @@ function valuesForInsert(input: VehicleInput) {
     input.slug,
     input.name,
     input.make,
-    input.category,
+    // Gửi categoryId thì tên có thể trống: trigger điền tên theo id (migration 009).
+    input.category ?? null,
     input.description,
     input.artwork,
     JSON.stringify(input.images),
@@ -239,6 +247,7 @@ function valuesForInsert(input: VehicleInput) {
     JSON.stringify(input.knownDetails),
     input.sourceUrl,
     input.isPublished,
+    input.categoryId ?? null,
   ];
 }
 

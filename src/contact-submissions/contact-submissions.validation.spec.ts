@@ -34,7 +34,7 @@ describe('contact submission validation', () => {
 
   it.each([
     { ...validSubmission, phone: '123' },
-    { ...validSubmission, category: 'Không hợp lệ' },
+    { ...validSubmission, category: '' },
     { ...validSubmission, consent: false },
     { ...validSubmission, name: 'x'.repeat(101) },
   ])('rejects invalid submissions', (input) => {

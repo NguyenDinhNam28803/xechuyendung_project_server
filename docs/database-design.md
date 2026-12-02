@@ -26,6 +26,7 @@ erDiagram
   ADMIN_USERS ||--o{ ADMIN_SESSIONS : owns
   ADMIN_USERS ||--o{ ADMIN_RECOVERY_CODES : has
   ADMIN_USERS ||--o{ ADMIN_LOGIN_CHALLENGES : creates
+  VEHICLE_CATEGORIES ||--o{ VEHICLES : groups
   ADMIN_USERS o|--o{ ACTIVITY_LOGS : actor_id
 
   VEHICLES {
@@ -33,7 +34,8 @@ erDiagram
     varchar slug UK
     varchar name
     varchar make
-    varchar category "text, not FK"
+    uuid category_id FK
+    varchar category "tên, trigger đồng bộ"
     jsonb images
     jsonb highlights
     jsonb known_details
@@ -58,6 +60,7 @@ erDiagram
   VEHICLE_CATEGORIES {
     uuid id PK
     varchar name "unique lower(name)"
+    varchar slug UK
     varchar description
     integer sort_order
   }
@@ -126,10 +129,19 @@ erDiagram
   }
 ```
 
+Từ migration 009, `vehicles.category_id` là khóa ngoại tới `vehicle_categories`
+(`ON DELETE RESTRICT`). Cột `vehicles.category` được giữ làm bản sao tên vì index
+tìm kiếm trigram và API công khai đang dùng nó; trigger `vehicles_sync_category`
+điền tên theo id (hoặc tra id theo tên, không phân biệt hoa thường, với client
+chỉ gửi tên) và trigger `vehicle_categories_propagate_name` cập nhật tên trên
+xe khi đổi tên danh mục. Tên không tồn tại → lỗi 23503, API trả 400.
+
 Các quan hệ **không** được biểu diễn bằng FK:
 
-- `vehicles.category` là text để giữ tương thích API; đổi tên category cập nhật
-  xe trong service, không có FK sang `vehicle_categories`.
+- `contact_submissions.category` là text có chủ đích: yêu cầu liên hệ là bản
+  ghi lịch sử, giữ tên dòng xe tại thời điểm gửi. Khi lưu, service chỉ nhận tên
+  danh mục đang có hoặc "Khác / cần tư vấn".
+
 - `contact_submissions.vehicle_slug` là text; xóa xe không cascade/xóa contact.
 - `activity_logs.entity_id` là polymorphic; `entity_type` xác định bảng nghiệp
   vụ. `actor_id` là FK riêng, `ON DELETE SET NULL`; `actor` giữ username để
@@ -147,7 +159,7 @@ Các quan hệ **không** được biểu diễn bằng FK:
   publication/date.
 - **`legal_resources`**: policy/regulation/legal guide, có `summary`,
   `content`, `source_url`, `is_published`, `slug` unique.
-- **`vehicle_categories`**: tên không phân biệt hoa thường unique; sort order.
+- **`vehicle_categories`**: tên không phân biệt hoa thường unique; `slug` unique cho URL `/xe?loai=`; sort order; không xóa được khi còn xe (FK `RESTRICT`).
   Đây là bảng quản lý danh mục, không phải FK từ `vehicles.category`.
 
 Public endpoints chỉ trả tài liệu đã xuất bản. Tạo mới mặc định là draft theo
@@ -213,6 +225,7 @@ Entity ID không FK do log dùng chung cho nhiều loại entity. Không đưa t
 | `006_search_trigram_indexes.sql` | `pg_trgm` và GIN search indexes (có thể bỏ qua nếu extension không khả dụng) |
 | `007_dashboard_stats_sessions_categories.sql` | Stats, `first_handled_at`, `contact_daily_stats`, `vehicle_categories` |
 | `008_two_factor_auth.sql` | TOTP fields, recovery codes và login challenges |
+| `009_vehicle_category_fk.sql` | `vehicles.category_id` FK, `vehicle_categories.slug`, trigger đồng bộ tên |
 
 Chạy migration bằng `npm run db:migrate` từ thư mục server sau khi xác nhận
 `DATABASE_URL` trỏ đúng database. Nếu `schema_migrations` ghi migration đã

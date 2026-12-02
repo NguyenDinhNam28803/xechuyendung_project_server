@@ -1,12 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 
-const allowedCategories = new Set([
-  'Xe tải',
-  'Xe chữa cháy',
-  'Xe cứu hộ',
-  'Xe bồn / xe môi trường',
-  'Khác / cần tư vấn',
-]);
+/**
+ * Lựa chọn ngoài danh mục xe trong form liên hệ. Các lựa chọn còn lại là tên
+ * danh mục trong bảng `vehicle_categories`, được service kiểm tra khi lưu.
+ */
+export const otherContactCategory = 'Khác / cần tư vấn';
 
 export type ContactSubmissionInput = {
   name: string;
@@ -51,9 +49,6 @@ export function parseContactSubmission(value: unknown): ContactSubmissionInput {
     phone.replace(/\D/g, '').length < 8
   ) {
     throw new BadRequestException('Vui lòng nhập số điện thoại hợp lệ.');
-  }
-  if (!allowedCategories.has(category)) {
-    throw new BadRequestException('Dòng xe quan tâm không hợp lệ.');
   }
   if (record.consent !== true) {
     throw new BadRequestException(
