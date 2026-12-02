@@ -187,7 +187,7 @@ mảng như cũ; có `page` hoặc `limit` thì trả `{ items, pagination }` (m
 | `GET`             | `/api/v1/admin/stats/activity?days=7..365`     | mọi     | Thao tác quản trị theo ngày     |
 | `POST`            | `/api/v1/admin/{vehicles,articles,legal-resources}/bulk` | mọi | `{ ids, action: publish\|unpublish\|delete }`, tối đa 100 |
 | `GET`, `POST`     | `/api/v1/admin/vehicle-categories`             | mọi     | Liệt kê (kèm số xe)/tạo danh mục |
-| `PATCH`, `DELETE` | `/api/v1/admin/vehicle-categories/:id`         | mọi     | Đổi tên (cập nhật luôn xe)/xóa (409 nếu còn xe) |
+| `PATCH`, `DELETE` | `/api/v1/admin/vehicle-categories/:id`         | mọi     | Đổi tên/slug (trigger cập nhật tên trên xe)/xóa (409 nếu còn xe) |
 | `GET`             | `/api/v1/admin/account/sessions`               | mọi     | Thiết bị đang đăng nhập của mình |
 | `DELETE`          | `/api/v1/admin/account/sessions/:id`           | mọi     | Đăng xuất một thiết bị khác     |
 | `GET`             | `/api/v1/admin/users/:id/sessions`             | admin   | Thiết bị đang đăng nhập của tài khoản |
@@ -293,6 +293,7 @@ file trong một transaction và được bảo vệ bằng advisory lock.
 | `006_search_trigram_indexes.sql`           | Index `pg_trgm` cho tìm kiếm                          |
 | `007_dashboard_stats_sessions_categories.sql` | Index thống kê, `first_handled_at`, `contact_daily_stats`, bảng `vehicle_categories` |
 | `008_two_factor_auth.sql`                  | Cột TOTP trên `admin_users`, `admin_recovery_codes`, `admin_login_challenges` |
+| `009_vehicle_category_fk.sql`              | `vehicles.category_id` (khóa ngoại), `vehicle_categories.slug`, trigger đồng bộ tên danh mục |
 
 Nâng cấp từ phiên bản cũ: chạy `npm run db:migrate`, đảm bảo
 `ADMIN_USERNAME`/`ADMIN_PASSWORD` (mật khẩu ≥ 12 ký tự) có trong môi trường
@@ -354,8 +355,6 @@ npm run start:prod
 - Chưa có API upload ảnh (cần chọn nơi lưu: Supabase Storage hoặc đĩa VPS).
 - Thông tin website (hotline, địa chỉ…) vẫn nằm trong mã client, chưa quản lý
   trong trang quản trị.
-- Danh mục trong form liên hệ công khai vẫn là danh sách cố định
-  (`contact-submissions.validation.ts`), chưa đọc từ `vehicle_categories`.
 - Xóa thủ công một yêu cầu liên hệ cũng làm nó biến khỏi số liệu thống kê
   (chỉ job retention mới lưu số đếm trước khi xóa).
 - 2FA chỉ hỗ trợ TOTP và mã khôi phục; chưa có passkey/WebAuthn.

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { QueryResultRow } from 'pg';
 import {
   type Actor,
@@ -10,7 +14,10 @@ import type { PageResult, PaginationQuery } from '../common/pagination.js';
 import { searchExpressions } from '../common/search.js';
 import { businessTimeZone } from '../common/time.js';
 import { DatabaseService } from '../database/database.service.js';
-import type { ContactSubmissionInput } from './contact-submissions.validation.js';
+import {
+  type ContactSubmissionInput,
+  otherContactCategory,
+} from './contact-submissions.validation.js';
 
 export type ContactStatus =
   'new' | 'in_progress' | 'contacted' | 'closed' | 'spam';
@@ -57,7 +64,14 @@ const purgeLockKey = 7_804_202_032;
 export class ContactSubmissionsService {
   constructor(private readonly database: DatabaseService) {}
 
+  /**
+   * Dòng xe quan tâm phải là một danh mục xe đang có (không phân biệt hoa
+   * thường, lưu theo tên chuẩn) hoặc lựa chọn "Khác / cần tư vấn". Lưu dạng
+   * TEXT, không khóa ngoại: yêu cầu liên hệ là bản ghi lịch sử, giữ nguyên tên
+   * dòng xe tại thời điểm gửi kể cả khi danh mục sau này đổi tên hay bị xóa.
+   */
   async create(input: ContactSubmissionInput) {
+    const category = await this.resolveCategory(input.category);
     const result = await this.database.query<ContactRow>(
       `INSERT INTO contact_submissions (
         name, phone, category, location, message, vehicle_slug,
@@ -67,7 +81,7 @@ export class ContactSubmissionsService {
       [
         input.name,
         input.phone,
-        input.category,
+        category,
         input.location,
         input.message,
         input.vehicleSlug || null,
@@ -75,6 +89,18 @@ export class ContactSubmissionsService {
       ],
     );
     return { ok: true, id: result.rows[0].id };
+  }
+
+  private async resolveCategory(value: string) {
+    if (value === otherContactCategory) return value;
+    const result = await this.database.query<{ name: string }>(
+      'SELECT name FROM vehicle_categories WHERE lower(name) = lower($1)',
+      [value],
+    );
+    if (!result.rows[0]) {
+      throw new BadRequestException('Dòng xe quan tâm không hợp lệ.');
+    }
+    return result.rows[0].name;
   }
 
   findRecent(

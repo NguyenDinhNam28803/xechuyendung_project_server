@@ -275,12 +275,22 @@ describeIntegration('PostgreSQL integration: dashboard v2', () => {
     );
 
     const category = await categories.create(
-      { name: `Xe thử ${suffix}`, description: '', sortOrder: 5 },
+      {
+        name: `Xe thử ${suffix}`,
+        slug: `xe-thu-${suffix}`,
+        description: '',
+        sortOrder: 5,
+      },
       actor(),
     );
     await expect(
       categories.create(
-        { name: `XE THỬ ${suffix}`, description: '', sortOrder: 0 },
+        {
+          name: `XE THỬ ${suffix}`,
+          slug: `xe-thu-khac-${suffix}`,
+          description: '',
+          sortOrder: 0,
+        },
         actor(),
       ),
     ).rejects.toThrow('Danh mục này đã tồn tại.');
