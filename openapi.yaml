@@ -1234,9 +1234,11 @@ components:
       allOf:
         - $ref: "#/components/schemas/VehicleInput"
         - type: object
-          required: [id, categoryId, sourceUrl, createdAt, updatedAt]
+          required: [id, category, categoryId, sourceUrl, createdAt, updatedAt]
           properties:
             id: { type: string, format: uuid }
+            category: { type: string }
+            categoryId: { type: string, format: uuid }
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
     VehicleFields:
@@ -1276,9 +1278,9 @@ components:
     VehicleInput:
       allOf:
         - $ref: "#/components/schemas/VehicleFields"
-      anyOf:
-        - required: [category]
-        - required: [categoryId]
+      description: >-
+        Send `category` (name), `categoryId`, or both (the id wins). At least
+        one is required; a request with neither is rejected with 400.
       required:
         - slug
         - name
